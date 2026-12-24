@@ -3,50 +3,86 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Ensures Android WebView always sends your HTTPS origin to YouTube -->
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Vishranti Bhuvan Player</title>
     <style>
-        body { 
-            margin: 0; 
-            padding: 0; 
-            background: #000; 
-            overflow: hidden; /* Prevents scrolling */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        #player { 
-            width: 100vw; 
-            height: 100vh; 
+        #player {
+            width: 100vw;
+            height: 100vh;
+        }
+        #fallback {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #1A0A0A;
+            color: #FFFBF2;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            box-sizing: border-box;
+        }
+        #fallback p {
+            margin: 0 0 18px 0;
+            font-size: 15px;
+            line-height: 1.4;
+            max-width: 300px;
+        }
+        #fallback a {
+            display: inline-block;
+            background: #D97706;
+            color: #FFFBF2;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 15px;
+            padding: 12px 22px;
+            border-radius: 8px;
         }
     </style>
 </head>
 <body>
     <div id="player"></div>
 
+    <!-- Shown automatically if YouTube blocks embedded playback (e.g., error 101/150/153) -->
+    <div id="fallback">
+        <p id="fallback-msg">This stream cannot be played inside the embedded player.</p>
+        <a id="fallback-link" href="#" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+    </div>
+
     <script>
         var player;
-        
-        // 1. Read the video ID from the URL (e.g., ?v=1xiApA0vagJXb4pn)
         var urlParams = new URLSearchParams(window.location.search);
-        //var initialVideoId = urlParams.get('v') || '';
-        var initialVideoId = urlParams.get('v') || 'UHE5-qoVu28'; // Fallback video
+        var initialVideoId = urlParams.get('v') || 'UHE5-qoVu28';
 
-        // 2. Load the YouTube IFrame API script
         var tag = document.createElement('script');
         tag.src = "https://www.youtube.com/iframe_api";
         var firstScriptTag = document.getElementsByTagName('script')[0];
         firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 
-        // 3. This function is called automatically by YouTube when the API is ready
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('player', {
                 height: '100%',
                 width: '100%',
-                videoId: initialVideoId, // Use the ID from the URL
+                videoId: initialVideoId,
                 playerVars: {
-                    'playsinline': 1,       // Prevents forcing fullscreen on mobile
-                    'autoplay': 0,          // 0 = wait for user to click play
-                    'controls': 1,          // Show YouTube controls
-                    'rel': 0,               // Don't show unrelated videos at the end
+                    'playsinline': 1,
+                    'autoplay': 0,
+                    'controls': 1,
+                    'rel': 0,
                     'enablejsapi': 1,
-                    'origin': 'https://dnanetworks.github.io' // Must match your GitHub Pages domain
+                    'origin': 'https://dnanetworks.github.io',
+                    'widget_referrer': 'https://dnanetworks.github.io'
                 },
                 events: {
                     'onReady': onPlayerReady,
@@ -57,13 +93,18 @@
 
         function onPlayerReady(event) {
             console.log("YouTube Player is ready.");
-            // If you want it to auto-play (though mobile might block it), uncomment:
-            // event.target.playVideo();
         }
 
         function onPlayerError(event) {
             console.error("YouTube Player Error Code: " + event.data);
-            // You could send this error back to your MAUI app later if needed
+
+            // 101 / 150 = owner/Content ID disabled embedding, 153 = referrer/config error
+            if (event.data === 101 || event.data === 150 || event.data === 153 || event.data === 100) {
+                var fallback = document.getElementById('fallback');
+                var link = document.getElementById('fallback-link');
+                link.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(initialVideoId);
+                fallback.style.display = 'flex';
+            }
         }
     </script>
 </body>
